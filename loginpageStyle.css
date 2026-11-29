@@ -1,0 +1,318 @@
+:root {
+    --cream: #faf8f5;
+    --parchment: #f0ece4;
+    --charcoal: #1c1c1e;
+    --charcoal-soft: #2d2d30;
+    --gold: #b8974a;
+    --gold-light: #c8a96a;
+    --text-muted: #8a8680;
+    --border: #ddd9d1;
+    --error: #c0392b;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* ─── LEFT PANEL ─────────────────────────────────────────────── */
+.left-panel {
+    width: 48%;
+    background: var(--charcoal);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 64px 60px;
+}
+
+.brand-mark {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 56px;
+}
+
+.monogram {
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--gold);
+    display: grid;
+    place-items: center;
+    color: var(--gold);
+    font-size: 1.2rem;
+}
+
+.brand-name {
+    font-family: 'Playfair Display', serif;
+    color: white;
+    font-size: 1.15rem;
+    font-weight: 400;
+    letter-spacing: 3px;
+}
+
+.hero-eyebrow {
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 18px;
+}
+
+.hero-heading {
+    font-family: 'Playfair Display', serif;
+    color: white;
+    font-size: 3rem;
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: -0.5px;
+    margin-bottom: 24px;
+}
+
+.hero-heading em {
+    font-style: italic;
+    color: var(--gold-light);
+}
+
+.hero-body {
+    color: #5a5855;
+    font-size: 0.92rem;
+    line-height: 1.8;
+    font-weight: 300;
+    max-width: 320px;
+}
+
+/* ─── RIGHT PANEL ────────────────────────────────────────────── */
+.right-panel {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 56px;
+    overflow-y: auto;
+}
+
+.form-wrap {
+    width: 100%;
+    max-width: 360px;
+    display: flex;
+    flex-direction: column;
+}
+
+/* ─── FORM HEADING ───────────────────────────────────────────── */
+.form-heading {
+    margin-bottom: 36px;
+}
+
+.gold-rule {
+    width: 30px;
+    height: 2px;
+    background: var(--gold);
+    margin-bottom: 14px;
+}
+
+.form-heading h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.85rem;
+    font-weight: 500;
+    color: var(--charcoal);
+    letter-spacing: -0.5px;
+    margin-bottom: 6px;
+}
+
+.form-heading p {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    font-weight: 300;
+}
+
+/* ─── FIELDS ─────────────────────────────────────────────────── */
+.field {
+    margin-bottom: 20px;
+}
+
+.field label {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--charcoal);
+    margin-bottom: 8px;
+}
+
+.field input {
+    width: 100%;
+    padding: 13px 15px;
+    background: white;
+    border: 1px solid var(--border);
+    color: var(--charcoal);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    border-radius: 2px;
+}
+
+.field input:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(184, 151, 74, 0.1);
+}
+
+.field input::placeholder { color: #c8c3bc; }
+
+/* Side-by-side name fields on sign-up */
+.name-row {
+    display: flex;
+    gap: 14px;
+}
+
+.name-row .field {
+    flex: 1;
+}
+
+/* ─── PASSWORD FIELD ─────────────────────────────────────────── */
+.pw-field {
+    margin-bottom: 20px;
+}
+
+.pw-field .field-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.pw-field .field-row label {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--charcoal);
+}
+
+.pw-field input {
+    width: 100%;
+    padding: 13px 15px;
+    background: white;
+    border: 1px solid var(--border);
+    color: var(--charcoal);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    border-radius: 2px;
+}
+
+.pw-field input:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(184, 151, 74, 0.1);
+}
+
+.forgot-link {
+    font-size: 0.75rem;
+    color: var(--gold);
+    text-decoration: none;
+    transition: opacity 0.2s;
+}
+
+.forgot-link:hover { opacity: 0.65; }
+
+/* ─── ERROR MESSAGES ─────────────────────────────────────────── */
+.error-msg {
+    font-size: 0.75rem;
+    color: var(--error);
+    margin-top: 6px;
+    display: none;
+}
+
+.error-msg.show { display: block; }
+
+/* Server-side error banner (from PHP redirect) */
+.server-error {
+    font-size: 0.8rem;
+    color: var(--error);
+    background: rgba(192, 57, 43, 0.06);
+    border-left: 2px solid var(--error);
+    padding: 10px 14px;
+    margin-bottom: 20px;
+    display: none;
+    border-radius: 2px;
+}
+
+.server-error.show { display: block; }
+
+/* ─── REMEMBER ROW ───────────────────────────────────────────── */
+.remember-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 24px 0 28px;
+}
+
+.remember-row input[type="checkbox"] {
+    accent-color: var(--gold);
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
+}
+
+.remember-row label {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+/* ─── SUBMIT BUTTON ──────────────────────────────────────────── */
+.sign-in-btn {
+    width: 100%;
+    padding: 14px;
+    background: var(--charcoal);
+    color: white;
+    border: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: background 0.2s;
+}
+
+.sign-in-btn:hover { background: var(--charcoal-soft); }
+.sign-in-btn:active { transform: scale(0.995); }
+.sign-in-btn.loading { opacity: 0.6; pointer-events: none; }
+
+/* ─── LOGIN FOOTER (register / back toggle) ──────────────────── */
+.login-footer {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--parchment);
+    text-align: center;
+}
+
+.login-footer p {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+.login-footer button {
+    background: none;
+    border: none;
+    color: var(--gold);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: underline;
+    margin-left: 4px;
+    transition: opacity 0.2s;
+}
+
+.login-footer button:hover { opacity: 0.7; }
