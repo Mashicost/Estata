@@ -1,190 +1,202 @@
 <?php
-include("connectDatabase.php");
-
-header('Content-Type: application/json');
-
 session_start();
+include("connectDatabase.php");
+header("Content-Type: application/json");
+
+function respond($data, $code = 200) {
+    http_response_code($code);
+    echo json_encode($data);
+    exit;
+}
+
+function requireRole($roles) {
+    $role = $_SESSION['role'] ?? '';
+    if (empty($_SESSION['userId']) || !in_array($role, $roles, true)) {
+        respond(["success" => false, "error" => "Unauthorized operation permissions."], 401);
+    }
+}
 
 $tab = $_POST['tab'] ?? '';
 
-if ($tab === "properties") {
+if ($tab === 'properties') {
+    requireRole(['agent']);
+    $agentID    = (int)($_SESSION['userId']);
+    $address    = trim($_POST['address'] ?? '');
+    $location   = trim($_POST['location'] ?? '');
+    $allowedLocations = [
+    'Consolacion',
+    'Liloan',
+    'Compostela',
+    'Mandaue City',
+    'Cebu City',
+    'Talisay City'
+];
 
-    // Check if an agent session exists
-    if (!isset($_SESSION['userId']) || $_SESSION['role'] !== 'agent') {
-        // TEMP DEBUG — remove once the real cause is confirmed
-        echo json_encode([
-            "success" => false,
-            "error" => "Unauthorized operation permissions.",
-            "debug_session" => $_SESSION
-        ]);
-        exit;
+if (!in_array($location, $allowedLocations, true)) {
+    respond(["success" => false, "error" => "Please select a valid location."]);
+}
+    $price      = (float)($_POST['price'] ?? 0);
+    $dimensions = trim($_POST['dimensions'] ?? '');
+    $specs      = trim($_POST['specs'] ?? '');
+
+    if ($address === '' || $location === '' || $price <= 0) {
+        respond(["success" => false, "error" => "Address, location, and a valid price are required."]);
     }
-    
-    $agentID    = intval($_SESSION['userId']); // Extract logged-in agent ID
-    $address    = $conn->real_escape_string(trim($_POST['address']    ?? ''));
-    $location   = $conn->real_escape_string(trim($_POST['location']   ?? ''));
-    $price      = floatval($_POST['price']      ?? 0);
-    $dimensions = $conn->real_escape_string(trim($_POST['dimensions'] ?? ''));
-    $specs      = $conn->real_escape_string(trim($_POST['specs']      ?? ''));
-    $status     = $conn->real_escape_string(trim($_POST['status']     ?? ''));
 
+    // Agents cannot create a listing as Sold or choose an arbitrary status.
+    $status = 'Available';
     $photoPaths = [];
+
     if (!empty($_FILES['photos']['name'][0])) {
-        $uploadDir = "uploads/";
-        if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
+        $uploadDir = __DIR__ . '/uploads/';
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true)) {
+            respond(["success" => false, "error" => "Could not create upload directory."]);
+        }
+
+        $allowed = [
+            'jpg'  => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'png'  => 'image/png',
+            'webp' => 'image/webp'
+        ];
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
 
         foreach ($_FILES['photos']['tmp_name'] as $i => $tmpName) {
-            if ($_FILES['photos']['error'][$i] !== UPLOAD_ERR_OK) continue;
-
-            $ext     = pathinfo($_FILES['photos']['name'][$i], PATHINFO_EXTENSION);
-            $allowed = ['jpg', 'jpeg', 'png', 'webp'];
-            if (!in_array(strtolower($ext), $allowed)) continue;
-
-            $filename = uniqid("prop_") . "." . $ext;
-            $target   = $uploadDir . $filename;
-
-            if (move_uploaded_file($tmpName, $target)) {
-                $photoPaths[] = $target;
+            if (($_FILES['photos']['error'][$i] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($tmpName)) {
+                continue;
+            }
+            $ext = strtolower(pathinfo($_FILES['photos']['name'][$i] ?? '', PATHINFO_EXTENSION));
+            if (!isset($allowed[$ext]) || $finfo->file($tmpName) !== $allowed[$ext]) {
+                continue;
+            }
+            $filename = 'prop_' . bin2hex(random_bytes(16)) . '.' . $ext;
+            if (move_uploaded_file($tmpName, $uploadDir . $filename)) {
+                $photoPaths[] = 'uploads/' . $filename;
             }
         }
     }
 
-    $imgJson = $conn->real_escape_string(json_encode($photoPaths));
-
-    $q = "INSERT INTO property_listings (address, location, price, dimensions, specs, status, photos, agentID)
-          VALUES ('$address', '$location', $price, '$dimensions', '$specs', '$status', '$imgJson', $agentID)";
-
-    $ok = $conn->query($q);
-
-    echo json_encode($ok ? ["success" => true] : ["success" => false, "error" => $conn->error]);
-    exit;
-}
-
-if ($tab === "showings") {
-
-    if (!isset($_SESSION['userId']) || $_SESSION['role'] !== 'agent') {
-        echo json_encode(["success" => false, "error" => "Unauthorized operation permissions."]);
-        exit;
+    $photos = json_encode($photoPaths);
+    $stmt = $conn->prepare("INSERT INTO property_listings (address, location, price, dimensions, specs, status, photos, agentID) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    if (!$stmt) {
+        respond(["success" => false, "error" => "Database prepare failed."], 500);
     }
 
-    $agentID    = intval($_SESSION['userId']);
-    $propertyID = intval($_POST['property'] ?? 0);
-    $leadID     = intval($_POST['lead']     ?? 0);
-    $datetime   = $conn->real_escape_string(trim($_POST['datetime'] ?? ''));
-    $status     = $conn->real_escape_string(trim($_POST['status']   ?? ''));
-$check = mysqli_query($conn,"
-    SELECT *
-    FROM sched_viewings
-    WHERE propertyID='$propertyID'
-    AND datetime BETWEEN 
-        DATE_SUB('$datetime', INTERVAL 1 HOUR)
-        AND DATE_ADD('$datetime', INTERVAL 1 HOUR)
-");
-
-
-if(mysqli_num_rows($check) > 0){
-
-    echo json_encode([
-        "success"=>false,
-        "error"=>"This property already has a viewing scheduled at this time."
-    ]);
-
-    exit;
+    $stmt->bind_param('ssdssssi', $address, $location, $price, $dimensions, $specs, $status, $photos, $agentID);
+    $ok = $stmt->execute();
+    respond($ok ? ["success" => true] : ["success" => false, "error" => "Could not add property."], $ok ? 200 : 500);
 }
 
-    $q = "INSERT INTO sched_viewings
-          (propertyID, leadID, agentID, datetime, status)
-          VALUES
-          ($propertyID, $leadID, $agentID, '$datetime', '$status')";
+if ($tab === 'showings') {
+    requireRole(['agent']);
+    $agentID    = (int)($_SESSION['userId']);
+    $propertyID = (int)($_POST['property'] ?? 0);
+    $leadID     = (int)($_POST['lead'] ?? 0);
+    $datetime   = trim($_POST['datetime'] ?? '');
+    $status     = trim($_POST['status'] ?? 'Scheduled');
 
-    echo json_encode($conn->query($q)
-        ? ["success" => true]
-        : ["success" => false, "error" => $conn->error]);
-    exit;
-}
-
-
-if ($tab === "offers") {
-    $propertyID = intval($_POST['property'] ?? 0);
-    $leadID     = intval($_POST['lead']     ?? 0);
-    $amount     = floatval($_POST['amount'] ?? 0);
-    $status     = $conn->real_escape_string(trim($_POST['status'] ?? ''));
-    $note       = $conn->real_escape_string(trim($_POST['note']   ?? ''));
-
-    $q = "INSERT INTO offers (propertyID, leadID, amount, status, note)
-          VALUES ($propertyID, $leadID, $amount, '$status', '$note')";
-
-    echo json_encode($conn->query($q)
-        ? ["success" => true]
-        : ["success" => false, "error" => $conn->error]);
-    exit;
-}
-
-if ($tab === "buyerOffer") {
-
-    $propertyID = intval($_POST['property']   ?? 0);
-    $amount     = floatval($_POST['amount']   ?? 0);
-    $note       = $conn->real_escape_string(trim($_POST['note']       ?? ''));
-    $buyerName  = $conn->real_escape_string(trim($_POST['buyerName']  ?? ''));
-    $buyerEmail = $conn->real_escape_string(trim($_POST['buyerEmail'] ?? ''));
-
-    if (!$propertyID || $amount <= 0 || $buyerEmail === '') {
-        echo json_encode(["success" => false, "error" => "Missing required fields"]);
-        exit;
+    if ($propertyID <= 0 || $leadID <= 0 || $datetime === '') {
+        respond(["success" => false, "error" => "Missing required fields."]);
     }
 
-    // Confirm the property exists and is still available
-    $propRes = $conn->query("SELECT status FROM property_listings WHERE id = $propertyID LIMIT 1");
-    if (!$propRes || $propRes->num_rows === 0) {
-        echo json_encode(["success" => false, "error" => "Property not found"]);
-        exit;
-    }
-    $propStatus = $propRes->fetch_assoc()['status'];
-    if ($propStatus !== 'Available') {
-        echo json_encode(["success" => false, "error" => "Property is $propStatus"]);
-        exit;
+    $own = $conn->prepare("SELECT id FROM property_listings WHERE id = ? AND agentID = ? AND deleted_at IS NULL");
+    $own->bind_param('ii', $propertyID, $agentID);
+    $own->execute();
+    if (!$own->get_result()->num_rows) {
+        respond(["success" => false, "error" => "You can only schedule viewings for your own active listings."], 403);
     }
 
-    // Find existing lead by contact (email), or create one
-    $leadRes = $conn->query("SELECT id FROM lead_buyers WHERE contact = '$buyerEmail' LIMIT 1");
-    if ($leadRes && $leadRes->num_rows > 0) {
-        $leadID = (int)$leadRes->fetch_assoc()['id'];
-    } else {
-        $created = $conn->query("INSERT INTO lead_buyers (name, contact, budget, interest, neighborhood, priority)
-                                  VALUES ('$buyerName', '$buyerEmail', 0, '', '', '')");
-        if (!$created) {
-            echo json_encode(["success" => false, "error" => $conn->error]);
-            exit;
-        }
-        $leadID = $conn->insert_id;
+    $lead = $conn->prepare("SELECT id FROM lead_buyers WHERE id = ?");
+    $lead->bind_param('i', $leadID);
+    $lead->execute();
+    if (!$lead->get_result()->num_rows) {
+        respond(["success" => false, "error" => "Lead not found."]);
     }
 
-    $ok = $conn->query("INSERT INTO offers (propertyID, leadID, amount, status)
-                         VALUES ($propertyID, $leadID, $amount, 'Received')");
+    $check = $conn->prepare("SELECT id FROM sched_viewings WHERE propertyID = ? AND datetime BETWEEN DATE_SUB(?, INTERVAL 1 HOUR) AND DATE_ADD(?, INTERVAL 1 HOUR) LIMIT 1");
+    $check->bind_param('iss', $propertyID, $datetime, $datetime);
+    $check->execute();
+    if ($check->get_result()->num_rows) {
+        respond(["success" => false, "error" => "This property already has a viewing scheduled at this time."]);
+    }
 
-    echo json_encode($ok ? ["success" => true] : ["success" => false, "error" => $conn->error]);
-    exit;
+    $stmt = $conn->prepare("INSERT INTO sched_viewings (propertyID, leadID, agentID, datetime, status) VALUES (?, ?, ?, ?, ?)");
+    $stmt->bind_param('iiiss', $propertyID, $leadID, $agentID, $datetime, $status);
+    $ok = $stmt->execute();
+    respond($ok ? ["success" => true] : ["success" => false, "error" => "Could not schedule viewing."], $ok ? 200 : 500);
 }
 
-if ($tab === "agents") {
+// Administrative CRM entry point; buyers submit offers through the buyer portal.
+if ($tab === 'offers') {
+    requireRole(['admin']);
+    $propertyID = (int)($_POST['property'] ?? 0);
+    $leadID     = (int)($_POST['lead'] ?? 0);
+    $amount     = (float)($_POST['amount'] ?? 0);
+    $status     = trim($_POST['status'] ?? 'Negotiating');
+    $note       = trim($_POST['note'] ?? '');
 
-    $name      = $conn->real_escape_string(trim($_POST['name']      ?? ''));
-    $licenseNo = $conn->real_escape_string(trim($_POST['licenseNo'] ?? ''));
-    $contact   = $conn->real_escape_string(trim($_POST['contact']   ?? ''));
-    $email     = $conn->real_escape_string(trim($_POST['email']     ?? ''));
-    $assigned  = intval($_POST['assigned'] ?? 0);
-    $closed    = intval($_POST['closed']   ?? 0);
-    $status    = $conn->real_escape_string(trim($_POST['status']    ?? ''));
+    if ($propertyID <= 0 || $leadID <= 0 || $amount <= 0) {
+        respond(["success" => false, "error" => "Invalid offer details."]);
+    }
 
-    $q = "INSERT INTO agents
-          (name, licenseNo, contact, email, assignedProperties, closedDeals, status)
-          VALUES
-          ('$name', '$licenseNo', '$contact', '$email', $assigned, $closed, '$status')";
-
-    echo json_encode($conn->query($q)
-        ? ["success" => true]
-        : ["success" => false, "error" => $conn->error]);
-    exit;
+    $stmt = $conn->prepare("INSERT INTO offers (propertyID, leadID, amount, status, note) VALUES (?, ?, ?, ?, ?)");
+    $stmt->bind_param('iidss', $propertyID, $leadID, $amount, $status, $note);
+    $ok = $stmt->execute();
+    respond($ok ? ["success" => true] : ["success" => false, "error" => "Could not add offer."], $ok ? 200 : 500);
 }
 
-echo json_encode(["success" => false, "error" => "Invalid tab"]);
+if ($tab === 'buyerOffer') {
+    requireRole(['buyer']);
+    $propertyID = (int)($_POST['property'] ?? 0);
+    $amount     = (float)($_POST['amount'] ?? 0);
+    $note       = trim($_POST['note'] ?? '');
+    $buyerEmail = trim($_SESSION['email'] ?? '');
+
+    if ($propertyID <= 0 || $amount <= 0 || $buyerEmail === '') {
+        respond(["success" => false, "error" => "Missing or invalid offer details."]);
+    }
+
+    $prop = $conn->prepare("SELECT id FROM property_listings WHERE id = ? AND status = 'Available' AND deleted_at IS NULL");
+    $prop->bind_param('i', $propertyID);
+    $prop->execute();
+    if (!$prop->get_result()->num_rows) {
+        respond(["success" => false, "error" => "Property is not available."]);
+    }
+
+    $lead = $conn->prepare("SELECT id FROM lead_buyers WHERE email = ? LIMIT 1");
+    $lead->bind_param('s', $buyerEmail);
+    $lead->execute();
+    $leadRow = $lead->get_result()->fetch_assoc();
+    if (!$leadRow) {
+        respond(["success" => false, "error" => "Complete your buyer profile before making an offer."]);
+    }
+
+    $leadID = (int)$leadRow['id'];
+    $stmt = $conn->prepare("INSERT INTO offers (propertyID, leadID, amount, status, note) VALUES (?, ?, ?, 'Received', ?)");
+    $stmt->bind_param('iids', $propertyID, $leadID, $amount, $note);
+    $ok = $stmt->execute();
+    respond($ok ? ["success" => true] : ["success" => false, "error" => "Could not submit offer."], $ok ? 200 : 500);
+}
+
+if ($tab === 'agents') {
+    requireRole(['admin']);
+    $name      = trim($_POST['name'] ?? '');
+    $licenseNo = trim($_POST['licenseNo'] ?? '');
+    $contact   = trim($_POST['contact'] ?? '');
+    $email     = trim($_POST['email'] ?? '');
+    $assigned  = (int)($_POST['assigned'] ?? 0);
+    $closed    = (int)($_POST['closed'] ?? 0);
+    $status    = trim($_POST['status'] ?? 'pending');
+
+    if ($name === '' || $email === '' || !in_array($status, ['pending', 'active', 'disabled'], true)) {
+        respond(["success" => false, "error" => "Invalid agent details."]);
+    }
+
+    $stmt = $conn->prepare("INSERT INTO agents (name, licenseNo, contact, email, assignedProperties, closedDeals, status) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    $stmt->bind_param('ssssiis', $name, $licenseNo, $contact, $email, $assigned, $closed, $status);
+    $ok = $stmt->execute();
+    respond($ok ? ["success" => true] : ["success" => false, "error" => "Could not add agent."], $ok ? 200 : 500);
+}
+
+respond(["success" => false, "error" => "Invalid tab"]);
+?>

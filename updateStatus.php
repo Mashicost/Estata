@@ -1,60 +1,32 @@
 <?php
+session_start();
 include("connectDatabase.php");
-header("Content-Type: application/json");
+header('Content-Type: application/json');
+function statusRespond($data, $code=200) { http_response_code($code); echo json_encode($data); exit; }
+$role = $_SESSION['role'] ?? '';
+$userId = (int)($_SESSION['userId'] ?? 0);
+if ($userId <= 0 || !in_array($role, ['admin','agent'], true)) statusRespond(["success"=>false,"error"=>"Unauthorized"],401);
+$tab = $_POST['tab'] ?? '';
+$id = (int)($_POST['id'] ?? 0);
+$status = trim($_POST['status'] ?? '');
+$tables = ['properties'=>'property_listings','leads'=>'lead_buyers','offers'=>'offers','agents'=>'agents','showings'=>'sched_viewings'];
+if (!isset($tables[$tab]) || $id<=0 || $status==='') statusRespond(["success"=>false,"error"=>"Invalid tab, ID, or status."]);
 
-$id     = $_POST['id']     ?? null;
-$tab    = $_POST['tab']    ?? '';
-$status = $_POST['status'] ?? '';
-
-$tables = [
-    'properties' => 'property_listings',
-    'leads'      => 'lead_buyers',
-    'offers'     => 'offers',
-    'agents'     => 'agents',
-    'showings'   => 'sched_viewings'
-];
-
-$table = $tables[$tab] ?? null;
-if (!$table || !$id || !$status) {
-    echo json_encode(["success" => false]);
-    exit;
+// Only admins may change administrative/business statuses. Agents may update
+// viewing status for viewings assigned to them.
+if ($role === 'agent') {
+    if ($tab !== 'showings') statusRespond(["success"=>false,"error"=>"Only administrators can change this status."],403);
+    $own = $conn->prepare("SELECT id FROM sched_viewings WHERE id=? AND agentID=? LIMIT 1");
+    $own->bind_param('ii',$id,$userId); $own->execute();
+    if (!$own->get_result()->num_rows) statusRespond(["success"=>false,"error"=>"Viewing not found or not assigned to you."],403);
+    if (!in_array($status,['Scheduled','Confirmed','Completed','Cancelled','Pending'],true)) statusRespond(["success"=>false,"error"=>"Invalid viewing status."]);
 }
-
-// Restrict which status values are accepted per tab, since some columns
-// are strict ENUMs in the database (e.g. agents.status).
-$allowedStatuses = [
-    'agents' => ['pending', 'active', 'disabled'],
-];
-if (isset($allowedStatuses[$tab]) && !in_array($status, $allowedStatuses[$tab], true)) {
-    echo json_encode(["success" => false, "error" => "Invalid status for this tab"]);
-    exit;
-}
-
-// The agents table's primary key is agentID, not id.
-$idColumn = ($tab === 'agents') ? 'agentID' : 'id';
-
-$stmt = $conn->prepare("UPDATE $table SET status = ? WHERE $idColumn = ?");
-
-if (!$stmt) {
-    echo json_encode([
-        "success" => false,
-        "error" => "Prepare failed: " . $conn->error
-    ]);
-    exit;
-}
-
-$stmt->bind_param("si", $status, $id);
-
-if (!$stmt->execute()) {
-    echo json_encode([
-        "success" => false,
-        "error" => "Execute failed: " . $stmt->error
-    ]);
-    exit;
-}
-
-echo json_encode([
-    "success" => true,
-    "affected" => $stmt->affected_rows
-]);
-?>
+if ($tab==='agents' && !in_array($status,['pending','active','disabled'],true)) statusRespond(["success"=>false,"error"=>"Invalid agent status."]);
+if ($tab==='properties' && !in_array($status,['Available','Sold','Pending','Reserved'],true)) statusRespond(["success"=>false,"error"=>"Invalid property status."]);
+$idColumn = ($tab==='agents') ? 'agentID' : 'id';
+$table = $tables[$tab];
+$stmt = $conn->prepare("UPDATE `$table` SET status=? WHERE `$idColumn`=?");
+if (!$stmt) statusRespond(["success"=>false,"error"=>"Database prepare failed."],500);
+$stmt->bind_param('si',$status,$id);
+if (!$stmt->execute()) statusRespond(["success"=>false,"error"=>"Could not update status."],500);
+statusRespond(["success"=>true,"affected"=>$stmt->affected_rows]);

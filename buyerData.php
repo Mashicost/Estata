@@ -1,4 +1,8 @@
 <?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 include("connectDatabase.php");
@@ -16,6 +20,17 @@ $page   = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
 $limit  = 8; // matches buyer portal PAGE_SIZE
 $offset = ($page - 1) * $limit;
 $method = $_POST['tab'] ?? '';
+
+// Buyer identity must come from the authenticated session, never the request.
+$buyerEmail = trim($_SESSION['email'] ?? '');
+$buyerProtectedRequest = in_array($tab, ['profile', 'offers', 'viewings'], true)
+    || in_array($method, ['saveProfile', 'buyerOffer'], true);
+
+if ($buyerProtectedRequest && $buyerEmail === '') {
+    http_response_code(401);
+    echo json_encode(["success" => false, "error" => "Authentication required"]);
+    exit;
+}
 
 // ── PROFILE COMPLETENESS HELPERS ───────────────────────────────────────────
 // A buyer's profile counts as "complete" once every CRM field on their
@@ -40,14 +55,7 @@ function isProfileComplete($row) {
 
 // ── GET BUYER PROFILE ──────────────────────────────────────────────────────
 if ($tab === "profile") {
-    $email = trim($_GET['email'] ?? '');
-
-    if ($email === '') {
-        echo json_encode(["error" => "Missing email"]);
-        exit;
-    }
-
-    $row = buyerProfileRow($conn, $email);
+    $row = buyerProfileRow($conn, $buyerEmail);
 
     if (!$row) {
         echo json_encode(["error" => "Buyer account not found"]);
@@ -61,13 +69,12 @@ if ($tab === "profile") {
 
 // ── SAVE BUYER PROFILE ─────────────────────────────────────────────────────
 if ($method === "saveProfile") {
-    $email        = trim($_POST['email'] ?? '');
     $contact      = trim($_POST['contact'] ?? '');
     $budget       = floatval($_POST['budget'] ?? 0);
     $interest     = trim($_POST['interest'] ?? '');
     $neighborhood = trim($_POST['neighborhood'] ?? '');
 
-    if ($email === '' || $contact === '' || $budget <= 0 || $interest === '' || $neighborhood === '') {
+    if ($contact === '' || $budget <= 0 || $interest === '' || $neighborhood === '') {
         echo json_encode(["success" => false, "error" => "Please fill out every field before saving."]);
         exit;
     }
@@ -77,7 +84,6 @@ if ($method === "saveProfile") {
         exit;
     }
 
-    $emailEsc        = $conn->real_escape_string($email);
     $contactEsc      = $conn->real_escape_string($contact);
     $interestEsc     = $conn->real_escape_string($interest);
     $neighborhoodEsc = $conn->real_escape_string($neighborhood);
@@ -97,7 +103,7 @@ $stmt->bind_param(
     $budget,
     $interest,
     $neighborhood,
-    $email
+    $buyerEmail
 );
 
 $ok = $stmt->execute();
@@ -125,9 +131,7 @@ if ($method === "buyerOffer") {
     $propertyID = intval($_POST['property'] ?? 0);
     $amount     = floatval($_POST['amount'] ?? 0);
     $note       = $conn->real_escape_string(trim($_POST['note'] ?? ''));
-    $buyerEmail = trim($_POST['buyerEmail'] ?? '');
-
-    if (!$propertyID || !$amount || $buyerEmail === '') {
+    if (!$propertyID || !$amount) {
         echo json_encode(["success" => false, "error" => "Missing fields"]);
         exit;
     }
@@ -274,13 +278,6 @@ if ($tab === "availableList") {
 // ── MY OFFERS (paginated, searchable, scoped to the logged-in buyer) ──────
 if ($tab === "offers") {
 
-    $buyerEmail = trim($_GET['email'] ?? '');
-
-    if ($buyerEmail === '') {
-        echo json_encode(["data" => [], "total" => 0, "page" => $page, "limit" => $limit]);
-        exit;
-    }
-
     $emailEsc = $conn->real_escape_string($buyerEmail);
     $leadRow  = mysqli_fetch_assoc(mysqli_query($conn, "SELECT id FROM lead_buyers WHERE email = '$emailEsc' LIMIT 1"));
 
@@ -330,13 +327,6 @@ if ($tab === "offers") {
 
 // ── MY VIEWINGS (paginated, searchable, scoped to the logged-in buyer) ────
 if ($tab === "viewings") {
-
-    $buyerEmail = trim($_GET['email'] ?? '');
-
-    if ($buyerEmail === '') {
-        echo json_encode(["data" => [], "total" => 0, "page" => $page, "limit" => $limit]);
-        exit;
-    }
 
     $emailEsc = $conn->real_escape_string($buyerEmail);
     $leadRow  = mysqli_fetch_assoc(mysqli_query($conn, "SELECT id FROM lead_buyers WHERE email = '$emailEsc' LIMIT 1"));

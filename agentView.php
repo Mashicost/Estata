@@ -273,8 +273,16 @@ $agentEmail = $_SESSION['email'] ?? '';
                         <input type="text" name="address" required placeholder="e.g. Unit 402, Tower A">
                     </div>
                     <div class="form-field">
-                        <label>Location / City</label>
-                        <input type="text" name="location" required placeholder="e.g. Bonifacio Global City, Taguig">
+                    <label>Location / City</label>
+                    <select name="location" required>
+                        <option value="">Select a city or municipality</option>
+                        <option value="Consolacion">Consolacion</option>
+                        <option value="Liloan">Liloan</option>
+                        <option value="Compostela">Compostela</option>
+                        <option value="Mandaue City">Mandaue City</option>
+                        <option value="Cebu City">Cebu City</option>
+                        <option value="Talisay City">Talisay City</option>
+                        </select>
                     </div>
                     <div class="form-field">
                         <label>Price (₱)</label>
