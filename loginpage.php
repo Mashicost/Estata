@@ -3,6 +3,18 @@ session_start();
 
 $error = isset($_GET['error']) ? htmlspecialchars($_GET['error']) : '';
 $mode  = isset($_GET['mode'])  ? $_GET['mode']  : 'signin';
+
+$oldSignin = $_SESSION['old_signin'] ?? [];
+$oldSignup = $_SESSION['old_signup'] ?? [];
+unset($_SESSION['old_signin'], $_SESSION['old_signup']);
+
+$signinEmail  = htmlspecialchars($oldSignin['email'] ?? '');
+$signupRole   = ($oldSignup['role'] ?? 'buyer') === 'agent' ? 'agent' : 'buyer';
+$firstNameVal = htmlspecialchars($oldSignup['firstName'] ?? '');
+$lastNameVal  = htmlspecialchars($oldSignup['lastName'] ?? '');
+$signupEmail  = htmlspecialchars($oldSignup['email'] ?? '');
+$licenseVal   = htmlspecialchars($oldSignup['license'] ?? '');
+$expiryVal    = htmlspecialchars($oldSignup['licenseExpiry'] ?? '');
 ?>
 
 <!DOCTYPE html>
@@ -49,7 +61,8 @@ $mode  = isset($_GET['mode'])  ? $_GET['mode']  : 'signin';
                 <div class="field">
                     <label>Email Address</label>
                     <input type="email" name="email" id="emailInput"
-                           placeholder="name@estata.com" autocomplete="email" required>
+                           placeholder="name@estata.com" autocomplete="email"
+                           value="<?= $signinEmail ?>" required>
                     <div class="error-msg" id="emailError">Please enter a valid email address.</div>
                 </div>
 
@@ -94,12 +107,12 @@ $mode  = isset($_GET['mode'])  ? $_GET['mode']  : 'signin';
                     <label>Account Type</label>
                     <div class="role-toggle">
                         <label class="role-option">
-                            <input type="radio" name="role" value="buyer" checked>
+                            <input type="radio" name="role" value="buyer" <?= $signupRole === 'buyer' ? 'checked' : '' ?>>
                             <span><i class='bx bxs-shield-alt-2'></i> Buyer</span>
                         </label>
                         
                         <label class="role-option">
-                            <input type="radio" name="role" value="agent">
+                            <input type="radio" name="role" value="agent" <?= $signupRole === 'agent' ? 'checked' : '' ?>>
                             <span><i class='bx bxs-user-badge'></i> Agent</span>
                         </label>
                     </div>
@@ -109,17 +122,17 @@ $mode  = isset($_GET['mode'])  ? $_GET['mode']  : 'signin';
                 <div class="name-row">
                     <div class="field">
                         <label>First Name</label>
-                        <input type="text" name="firstName" placeholder="Jane" required>
+                        <input type="text" name="firstName" placeholder="Jane" value="<?= $firstNameVal ?>" required>
                     </div>
                     <div class="field">
                         <label>Last Name</label>
-                        <input type="text" name="lastName" placeholder="Doe" required>
+                        <input type="text" name="lastName" placeholder="Doe" value="<?= $lastNameVal ?>" required>
                     </div>
                 </div>
 
                 <div class="field">
                     <label>Email Address</label>
-                    <input type="email" name="email" placeholder="name@estata.com" required>
+                    <input type="email" name="email" placeholder="name@estata.com" value="<?= $signupEmail ?>" required>
                 </div>
 
                 <div class="field">
@@ -145,12 +158,12 @@ $mode  = isset($_GET['mode'])  ? $_GET['mode']  : 'signin';
                 <div id="agentFields">
                 <div class="field" id="licenseField">
                     <label>License No.</label>
-                    <input type="text" name="license" id="licenseInput" placeholder="102AA">
+                    <input type="text" name="license" id="licenseInput" placeholder="102AA" value="<?= $licenseVal ?>">
                 </div>
 
                 <div class="field">
                     <label>License Expiry</label>
-                    <input type="date" id="licenseExpiry" name="licenseExpiry">
+                    <input type="date" id="licenseExpiry" name="licenseExpiry" value="<?= $expiryVal ?>">
                 </div>
 
                 <div class="photo-section">

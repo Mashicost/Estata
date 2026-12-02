@@ -23,24 +23,41 @@ if ($tab === 'properties') {
     $agentID    = (int)($_SESSION['userId']);
     $address    = trim($_POST['address'] ?? '');
     $location   = trim($_POST['location'] ?? '');
-    $allowedLocations = [
-    'Consolacion',
-    'Liloan',
-    'Compostela',
-    'Mandaue City',
-    'Cebu City',
-    'Talisay City'
-];
+        $allowedLocations = [
+        'Consolacion',
+        'Liloan',
+        'Compostela',
+        'Mandaue City',
+        'Cebu City',
+        'Talisay City'
+    ];
 
-if (!in_array($location, $allowedLocations, true)) {
-    respond(["success" => false, "error" => "Please select a valid location."]);
-}
-    $price      = (float)($_POST['price'] ?? 0);
-    $dimensions = trim($_POST['dimensions'] ?? '');
-    $specs      = trim($_POST['specs'] ?? '');
+    if (!in_array($location, $allowedLocations, true)) {
+        respond(["success" => false, "error" => "Please select a valid location."]);
+    }
+        $price      = (float)($_POST['price'] ?? 0);
+        $dimensions = trim($_POST['dimensions'] ?? '');
+        $specs      = trim($_POST['specs'] ?? '');
 
-    if ($address === '' || $location === '' || $price <= 0) {
-        respond(["success" => false, "error" => "Address, location, and a valid price are required."]);
+        if ($address === '' || $location === '' || $price <= 0) {
+            respond(["success" => false, "error" => "Address, location, and a valid price are required."]);
+        }
+        
+        // Check whether this address already exists.
+    $check = $conn->prepare(
+        "SELECT id FROM property_listings WHERE address = ? LIMIT 1"
+    );
+
+    $check->bind_param("s", $address);
+    $check->execute();
+
+    $result = $check->get_result();
+
+    if ($result->num_rows > 0) {
+        respond([
+            "success" => false,
+            "error" => "A property with this address already exists. Please use a different address or contact an admin to restore it."
+        ]);
     }
 
     // Agents cannot create a listing as Sold or choose an arbitrary status.

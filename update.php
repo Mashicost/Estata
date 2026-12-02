@@ -40,12 +40,33 @@ if ($tab === "properties") {
         exit;
     }
 
-    $address    = $conn->real_escape_string(trim($_POST['address']    ?? ''));
-    $location   = $conn->real_escape_string(trim($_POST['location']   ?? ''));
-    $price      = floatval($_POST['price']  ?? 0);
-    $dimensions = $conn->real_escape_string(trim($_POST['dimensions'] ?? ''));
-    $specs      = $conn->real_escape_string(trim($_POST['specs']      ?? ''));
-    $status     = $conn->real_escape_string(trim($_POST['status']     ?? ''));
+   $address    = $conn->real_escape_string(trim($_POST['address']    ?? ''));
+$location   = $conn->real_escape_string(trim($_POST['location']   ?? ''));
+$price      = floatval($_POST['price']  ?? 0);
+$dimensions = $conn->real_escape_string(trim($_POST['dimensions'] ?? ''));
+$specs      = $conn->real_escape_string(trim($_POST['specs']      ?? ''));
+$status     = trim($_POST['status'] ?? '');
+
+// Only these property statuses are allowed.
+if (!in_array($status, ['Available', 'Sold'], true)) {
+    echo json_encode(["success" => false, "error" => "Invalid property status."]);
+    exit;
+}
+
+// Agents cannot change a Sold property back to Available.
+if (
+    $role === 'agent' &&
+    $oldRow['status'] === 'Sold' &&
+    $status !== 'Sold'
+) {
+    echo json_encode([
+        "success" => false,
+        "error" => "This property has already been marked as Sold. Please contact an administrator to restore it."
+    ]);
+    exit;
+}
+
+$status = $conn->real_escape_string($status);
 
     // Handle existing Photos
     $existing = [];

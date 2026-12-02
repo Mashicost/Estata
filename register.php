@@ -8,10 +8,10 @@ if (isset($_POST['signIn'])) {
 
     $email    = $conn->real_escape_string(trim($_POST['email'] ?? ''));
     $password = $_POST['password'] ?? ''; // raw value needed for password_verify(); never interpolated into SQL
+    $_SESSION['old_signin'] = [
+        'email' => trim($_POST['email'] ?? ''),
+    ];
 
-    // If this submission came from the homepage gate (not loginpage.php),
-    // send the user back to homepage.php on failure instead of loginpage.php,
-    // so the gate re-opens with the error shown in place.
     $returnTo   = ($_POST['returnTo'] ?? '') === 'homepage' ? 'homepage' : 'login';
     $failTarget = $returnTo === 'homepage'
         ? "homepage.php?gate=1&error="
@@ -33,6 +33,7 @@ if (isset($_POST['signIn'])) {
         $_SESSION['lastName']  = $buyer['lastName'];
         $_SESSION['email']     = $buyer['email'];
         $_SESSION['role']      = 'buyer';
+        unset($_SESSION['old_signin'], $_SESSION['old_signup']);
 
         header("Location: " . ($returnTo === 'homepage' ? "homepage.php" : "buyerView.php"));
         exit();
@@ -57,6 +58,7 @@ if (isset($_POST['signIn'])) {
         $_SESSION['lastName']  = $agent['lastName'];
         $_SESSION['email']     = $agent['email'];
         $_SESSION['role']      = 'agent';
+        unset($_SESSION['old_signin'], $_SESSION['old_signup']);
 
         header("Location: " . ($returnTo === 'homepage' ? "homepage.php" : "agentView.php"));
         exit();
@@ -74,6 +76,7 @@ if (isset($_POST['signIn'])) {
         $_SESSION['firstName'] = $admin['firstName'];
         $_SESSION['lastName']  = $admin['lastName'];
         $_SESSION['role']      = 'admin';
+        unset($_SESSION['old_signin'], $_SESSION['old_signup']);
 
         header("Location: " . ($returnTo === 'homepage' ? "homepage.php" : "index.php"));
         exit();
@@ -87,8 +90,18 @@ if (isset($_POST['signIn'])) {
 // ─── SIGN UP ──────────────────────────────────────────────────────────────────
 if (isset($_POST['signUp'])) {
 
-        // Inside your signUp block in register.php
-    $password = $_POST['password'];
+    // Inside your signUp block in register.php
+    $password = $_POST['password'] ?? '';
+
+    // Save non-password fields so a failed validation/insert doesn't wipe them
+    $_SESSION['old_signup'] = [
+        'role'          => $_POST['role'] ?? 'buyer',
+        'firstName'     => trim($_POST['firstName'] ?? ''),
+        'lastName'      => trim($_POST['lastName'] ?? ''),
+        'email'         => trim($_POST['email'] ?? ''),
+        'license'       => trim($_POST['license'] ?? ''),
+        'licenseExpiry' => trim($_POST['licenseExpiry'] ?? ''),
+    ];
 
     // Regex: Requires 1 uppercase, 1 special char, 8 chars min
     $uppercase = preg_match('@[A-Z]@', $password);
@@ -218,6 +231,7 @@ if (isset($_POST['signUp'])) {
     }
 
     if ($conn->query($insert)) {
+        unset($_SESSION['old_signup']);
         if ($role === 'agent') {
             header("Location: loginpage.php?mode=signin&error=" . urlencode("Account created. Your agent profile is pending approval before you can sign in."));
         } else {

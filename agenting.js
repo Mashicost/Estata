@@ -1237,7 +1237,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     await fetchTab("properties");
                     renderProperties();
                 } else {
-                    alert((editId ? "Error updating listing: " : "Error creating listing: ") + (result.error || "Unknown error"));
+                    toast(result.error || "Something went wrong.");
                 }
             } catch (err) {
                 console.error(err);

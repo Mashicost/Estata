@@ -216,7 +216,15 @@ $buyerEmail = $_SESSION['email'] ?? '';
                     </div>
                     <div class="form-field">
                         <label>Preferred Neighborhood</label>
-                        <input type="text" id="p-neighborhood" placeholder="e.g. Lahug, Banilad…">
+                        <select id="p-neighborhood">
+                            <option value="">Select a city or municipality</option>
+                            <option value="Consolacion">Consolacion</option>
+                            <option value="Liloan">Liloan</option>
+                            <option value="Compostela">Compostela</option>
+                            <option value="Mandaue City">Mandaue City</option>
+                            <option value="Cebu City">Cebu City</option>
+                            <option value="Talisay City">Talisay City</option>
+                        </select>
                     </div>
                 </div>
                 <div class="profile-actions">
